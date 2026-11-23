@@ -35,7 +35,8 @@ CLI_PACKAGES=(
     "the_silver_searcher the_silver_searcher"
     "tmux tmux"
     "tree tree"
-    "wget wget"
+    "uv uv"
+    # No wget: on MacPorts it pulls glib2 and python314. Use curl, Python comes from uv.
     "zeromq zmq"
 )
 

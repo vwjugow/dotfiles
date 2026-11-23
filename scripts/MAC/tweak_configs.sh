@@ -28,3 +28,10 @@ for entry in "${ASDF_PLUGINS[@]}"; do
     asdf install "$name" latest
     asdf set -u "$name" latest
 done
+
+# Python from uv: downloads Astral's prebuilt python-build-standalone builds,
+# nothing is compiled. --default also links `python` and `python3` into
+# ~/.local/bin (already on PATH). --preview because --default was a preview
+# feature in older uv versions; it is ignored where --default is stable.
+PYTHON_VERSION="3.14"
+uv python install "$PYTHON_VERSION" --default --preview
