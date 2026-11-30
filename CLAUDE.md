@@ -28,5 +28,6 @@ When adding a shell alias or function, put it in `to_sync_files/scripts/aliases.
 
 ## Conventions
 
+- One branch (`master`) serves every operating system. Put differences behind a check (`$OSTYPE`, `$HOMEBREW_PREFIX`, or "binary exists"), never on a separate branch.
 - ASCII only in all files (no em dashes, curly quotes, or other non-ASCII).
 - Do not delete files; use `git rm` / `git mv` if a file needs to move, otherwise flag it for manual removal.
