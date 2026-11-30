@@ -26,7 +26,7 @@ if [[ -x /opt/local/bin/port ]]; then
   export PATH="/opt/local/bin:/opt/local/sbin:$PATH"
   export PATH="$HOME/.local/port-links/bin:$PATH"
   FPATH="/opt/local/share/zsh/site-functions:${FPATH}"
-else
+elif [[ -n "$HOMEBREW_PREFIX" ]]; then
   export PATH="${HOMEBREW_PREFIX}/opt/gnu-sed/libexec/gnubin:$PATH"
 fi
 
@@ -128,7 +128,7 @@ export LC_TYPE=en_US.UTF-8
 
 # Preferred editor for local and remote sessions
 export EDITOR='vim'
-if [[ -n "$SSH_CONNECTION" ]]; then
+if [[ "$OSTYPE" == darwin* && -n "$SSH_CONNECTION" ]]; then
   security show-keychain-info ~/Library/Keychains/login.keychain-db 2>/dev/null \
     || security unlock-keychain ~/Library/Keychains/login.keychain-db
 fi
@@ -179,12 +179,14 @@ export PATH="$BUN_INSTALL/bin:$PATH"
 
 # Created by `pipx` on 2025-01-07 18:48:01
 export PATH="${HOME}/.local/bin:$PATH"
-export PATH=$PATH:/Applications/Postgres.app/Contents/Versions/latest/bin/
-export PATH="${HOMEBREW_PREFIX}/opt/vim/bin:$PATH"
 
-# Mysql
-if command -v brew >/dev/null 2>&1; then
-  export PKG_CONFIG_PATH="$(brew --prefix)/opt/mysql-client/lib/pkgconfig"
+# MAC only: Postgres.app and Homebrew packages (vim, mysql client)
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PATH=$PATH:/Applications/Postgres.app/Contents/Versions/latest/bin/
 fi
-export PATH="${HOMEBREW_PREFIX}/opt/mysql-client@8.0/bin:$PATH"
-export PATH="${HOMEBREW_PREFIX}/opt/mysql-client/bin:$PATH"
+if [[ -n "$HOMEBREW_PREFIX" ]]; then
+  export PATH="${HOMEBREW_PREFIX}/opt/vim/bin:$PATH"
+  export PKG_CONFIG_PATH="${HOMEBREW_PREFIX}/opt/mysql-client/lib/pkgconfig"
+  export PATH="${HOMEBREW_PREFIX}/opt/mysql-client@8.0/bin:$PATH"
+  export PATH="${HOMEBREW_PREFIX}/opt/mysql-client/bin:$PATH"
+fi
