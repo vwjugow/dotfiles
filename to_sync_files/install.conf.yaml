@@ -49,6 +49,18 @@
     ~/.claude/skills/langfuse:
         path: claude/skills/langfuse
         force: true
+    ~/.claude/skills/fork-commit:
+        path: claude/skills/fork-commit
+        force: true
+    ~/.claude/skills/github-attach-media:
+        path: claude/skills/github-attach-media
+        force: true
+    ~/.claude/skills/handoff:
+        path: claude/skills/handoff
+        force: true
+    ~/.claude/skills/visual-report:
+        path: claude/skills/visual-report
+        force: true
     ~/.scripts: scripts
     /usr/local/bin/scld:
         path: scripts/scld

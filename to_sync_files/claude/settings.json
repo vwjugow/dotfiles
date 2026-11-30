@@ -47,9 +47,15 @@
   },
   "enabledPlugins": {
     "example-skills@anthropic-agent-skills": false,
-    "caveman@caveman": true,
     "context-mode@context-mode": true,
-    "typesafe@typesafe-ai": true
+    "i-have-adhd@i-have-adhd": true,
+    "ezra@synced": false,
+    "jiminy@synced": false,
+    "release-notes@synced": false,
+    "cc-plugin-agents-md@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false,
+    "demo-recorder@synced": false,
+    "britecore@synced": false
   },
   "extraKnownMarketplaces": {
     "caveman": {
@@ -62,6 +68,12 @@
       "source": {
         "source": "github",
         "repo": "mksglu/context-mode"
+      }
+    },
+    "i-have-adhd": {
+      "source": {
+        "source": "github",
+        "repo": "ayghri/i-have-adhd"
       }
     },
     "typesafe-ai": {

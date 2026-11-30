@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TITLE</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--fg:#1d1d1f;--mute:#666;--line:#ddd;--acc:#2563eb;--bad:#c2410c;--ok:#15803d;--warn:#a16207;--chip:#eef2ff;--bar:#93c5fd;--bar2:#fdba74}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121214;--card:#1c1c1f;--fg:#ececec;--mute:#9a9a9a;--line:#333;--acc:#60a5fa;--bad:#fb923c;--ok:#4ade80;--warn:#facc15;--chip:#1e293b;--bar:#1d4ed8;--bar2:#c2410c}}
+:root[data-theme="dark"]{--bg:#121214;--card:#1c1c1f;--fg:#ececec;--mute:#9a9a9a;--line:#333;--acc:#60a5fa;--bad:#fb923c;--ok:#4ade80;--warn:#facc15;--chip:#1e293b;--bar:#1d4ed8;--bar2:#c2410c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px;border-bottom:2px solid var(--line);padding-bottom:6px}h3{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 20px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--chip);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:26px}.kpi span{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stack>.card{margin-bottom:16px}
+.bars{display:grid;grid-template-columns:max-content 1fr max-content;gap:4px 10px;align-items:center;font-size:13px}
+.bars i{display:block;height:14px;background:var(--bar);border-radius:3px}
+.bars i.hot{background:var(--bar2)}
+.bars em{font-style:normal;color:var(--mute);text-align:right}
+.do{border-left:4px solid var(--ok);padding:4px 10px;margin:8px 0;background:var(--chip);border-radius:0 6px 6px 0}
+.do b{color:var(--ok)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);vertical-align:middle}
+.cost{color:var(--bad);font-weight:600}
+ul{margin:6px 0;padding-left:20px}
+svg{max-width:100%;height:auto;display:block;margin:8px 0}
+svg text{fill:var(--fg);font:12px -apple-system,sans-serif}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .badbox{fill:var(--card);stroke:var(--bad);stroke-width:2}
+svg .okbox{fill:var(--card);stroke:var(--ok);stroke-width:2}
+svg .arr{stroke:var(--mute);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg .tl{stroke:var(--line);stroke-width:2}
+svg .dot{fill:var(--acc)}svg .dotbad{fill:var(--bad)}svg .dotok{fill:var(--ok)}
+svg .mute{fill:var(--mute)}
+pre.ascii{font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--chip);padding:10px;border-radius:6px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.tw{overflow-x:auto}
+.top3{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:12px 16px;margin:16px 0}
+.legend{font-size:12px;color:var(--mute)}
+.tz{font-size:13px;color:var(--mute)}
+/* interactive widgets, only when used */
+details{margin:6px 0}details>summary{cursor:pointer;color:var(--acc);font-size:13px}
+details .ev{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:2px 10px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+th.sort{cursor:pointer;user-select:none}th.sort:after{content:" \2195";color:var(--line)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0}
+.tabs button{font:inherit;font-size:13px;border:0;background:none;color:var(--mute);padding:6px 10px;cursor:pointer;border-bottom:2px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--acc)}
+.step-ctl{display:flex;gap:8px;align-items:center;font-size:13px}
+.step-ctl button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:2px 10px;cursor:pointer}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#888"/></marker></defs></svg>
+<main>
+<h1>TITLE</h1>
+<p class="sub">DATE RANGE OR SCOPE &middot; source <code>SOURCE PATH</code></p>
+
+<div class="top3"><b>Start here:</b> THE ONE MOST IMPORTANT ACTION. <code>file:line</code></div>
+
+<!-- ===== COMPONENT CATALOG: copy what you need, delete the rest ===== -->
+
+<!-- KPI tiles: headline numbers -->
+<div class="kpis">
+<div class="kpi"><b>242</b><span>label</span></div>
+<div class="kpi"><b style="color:var(--ok)">225</b><span>good number (93 %)</span></div>
+<div class="kpi"><b>241 USD</b><span>spend &middot; <span style="color:var(--ok)">&darr; 33 %</span> vs 360</span></div>
+</div>
+
+<!-- Bars: counts or costs by category. width = value / max * 100%. class="hot" = the bar the text calls out; explain it in .legend -->
+<div class="card"><h3>Spend by X (USD)</h3>
+<div class="bars">
+<span>name a</span><i style="width:100%"></i><em>109.98 &middot; 77</em>
+<span>name b</span><i class="hot" style="width:37%"></i><em>40.47 &middot; 10</em>
+</div>
+<p class="legend">value &middot; count. Orange: why this one matters.</p>
+</div>
+
+<!-- Item card: one finding. Title = cause -> effect. Visual, 1-3 bullets, Do box -->
+<div class="stack">
+<div class="card">
+<h3>1. Cause &rarr; effect</h3>
+<!-- Causal chain: boxes 150 wide, 30 gap, arrow 28. badbox = where it goes wrong / the bad outcome -->
+<svg viewBox="0 0 900 90" role="img" aria-label="chain">
+<rect class="box" x="0" y="20" width="150" height="46" rx="6"/><text x="75" y="40" text-anchor="middle">step</text><text x="75" y="56" text-anchor="middle" class="mute">detail</text>
+<path class="arr" d="M150 43h28"/>
+<rect class="badbox" x="180" y="20" width="150" height="46" rx="6"/><text x="255" y="40" text-anchor="middle">wrong step</text><text x="255" y="56" text-anchor="middle" class="mute">detail</text>
+</svg>
+<ul><li>Where and when it happened (ids, date).</li><li>Count or cost.</li></ul>
+<details><summary>Evidence</summary><div class="ev">Log lines, conversation ids, queries from the source, verbatim.</div></details>
+<div class="do"><b>Do:</b> the fix in one sentence. <code>file.py:10-20</code></div>
+</div>
+
+<div class="card">
+<h3>2. Timeline example</h3>
+<!-- Timeline: dot (neutral), dotbad (failure), dotok (success). time above, event + muted detail below -->
+<svg viewBox="0 0 900 130" role="img" aria-label="timeline">
+<line class="tl" x1="20" y1="60" x2="880" y2="60"/>
+<circle class="dot" cx="40" cy="60" r="7"/><text x="40" y="40" text-anchor="middle">14:50</text><text x="40" y="90" text-anchor="middle">event</text><text x="40" y="105" text-anchor="middle" class="mute">detail</text>
+<circle class="dotbad" cx="300" cy="60" r="7"/><text x="300" y="40" text-anchor="middle">14:53</text><text x="300" y="90" text-anchor="middle">failure</text><text x="300" y="105" text-anchor="middle" style="fill:var(--bad)">6.18 USD</text>
+</svg>
+</div>
+
+<div class="card">
+<h3>3. ASCII example <span class="tag">recurring</span></h3>
+<pre class="ascii">rows by kind (17)
+kind-a   ############### 15   why
+kind-b   #               1    why</pre>
+</div>
+</div>
+
+<!-- Table of many short items -->
+<div class="tw"><table>
+<tr><th>#</th><th>Problem</th><th>Seen on</th><th>Do</th></tr>
+<tr><td>1</td><td>problem</td><td>id <span class="cost">10.65</span> USD</td><td>action</td></tr>
+</table></div>
+
+<!-- INTERACTIVE (optional): filter chips over a table. rows carry data-k="a b" -->
+<div class="chips" data-for="t1"><button aria-pressed="true" data-k="*">all</button><button aria-pressed="false" data-k="a">a</button></div>
+<div class="tw"><table id="t1">
+<tr><th class="sort">#</th><th class="sort">Item</th><th class="sort">Cost</th></tr>
+<tr data-k="a"><td>1</td><td>x</td><td>3.2</td></tr>
+</table></div>
+
+<!-- INTERACTIVE (optional): tabs switching between two views of the same data -->
+<div class="tabs" data-group="v1"><button aria-selected="true" data-p="v1a">by watcher</button><button aria-selected="false" data-p="v1b">by phase</button></div>
+<div id="v1a">view A</div><div id="v1b" hidden>view B</div>
+
+<!-- INTERACTIVE (optional): stepper over a chain or timeline. children with data-step="n" are shown when step >= n -->
+<div class="card" data-stepper>
+<div class="step-ctl"><button data-d="-1">prev</button><button data-d="1">next</button><span class="pos"></span></div>
+<svg viewBox="0 0 400 60"><g data-step="1"><rect class="box" x="0" y="10" width="150" height="40" rx="6"/><text x="75" y="35" text-anchor="middle">step 1</text></g><g data-step="2"><path class="arr" d="M150 30h28"/><rect class="badbox" x="180" y="10" width="150" height="40" rx="6"/><text x="255" y="35" text-anchor="middle">step 2</text></g></svg>
+<p data-note="1">What happens at step 1.</p><p data-note="2" hidden>What happens at step 2.</p>
+</div>
+
+<!-- Closing box -->
+<div class="top3"><b>First three:</b> step X (why), step Y (why), step Z (why).</div>
+</main>
+<script>
+/* Plain JS, no template literals, no libraries. The page must read fully with JS off. */
+document.querySelectorAll(".chips").forEach(function(c){
+  var t=document.getElementById(c.dataset.for);
+  c.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    c.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+    t.querySelectorAll("tr[data-k]").forEach(function(r){r.hidden=b.dataset.k!=="*"&&r.dataset.k.split(" ").indexOf(b.dataset.k)<0});
+  });
+});
+document.querySelectorAll("th.sort").forEach(function(th){
+  th.addEventListener("click",function(){
+    var tb=th.closest("table"),i=Array.prototype.indexOf.call(th.parentNode.children,th),asc=th.dataset.asc!=="1";
+    var rows=Array.prototype.slice.call(tb.querySelectorAll("tr")).slice(1);
+    rows.sort(function(a,b){var x=a.children[i].textContent.trim(),y=b.children[i].textContent.trim(),nx=parseFloat(x),ny=parseFloat(y);
+      var r=(!isNaN(nx)&&!isNaN(ny))?nx-ny:x.localeCompare(y);return asc?r:-r});
+    rows.forEach(function(r){r.parentNode.appendChild(r)});th.dataset.asc=asc?"1":"0";
+  });
+});
+document.querySelectorAll(".tabs").forEach(function(g){
+  g.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    g.querySelectorAll("button").forEach(function(x){var on=x===b;x.setAttribute("aria-selected",on?"true":"false");document.getElementById(x.dataset.p).hidden=!on});
+  });
+});
+document.querySelectorAll("[data-stepper]").forEach(function(s){
+  var parts=s.querySelectorAll("[data-step]"),notes=s.querySelectorAll("[data-note]"),max=0,cur=1;
+  parts.forEach(function(p){max=Math.max(max,+p.dataset.step)});
+  function show(){parts.forEach(function(p){p.style.opacity=+p.dataset.step<=cur?"1":"0.12"});
+    notes.forEach(function(n){n.hidden=+n.dataset.note!==cur});s.querySelector(".pos").textContent=cur+" / "+max}
+  s.addEventListener("click",function(e){var b=e.target.closest("button[data-d]");if(!b)return;cur=Math.min(max,Math.max(1,cur+ +b.dataset.d));show()});
+  show();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>courier weekly review</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--fg:#1d1d1f;--mute:#666;--line:#ddd;--acc:#2563eb;--bad:#c2410c;--ok:#15803d;--warn:#a16207;--chip:#eef2ff;--bar:#93c5fd;--bar2:#fdba74}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121214;--card:#1c1c1f;--fg:#ececec;--mute:#9a9a9a;--line:#333;--acc:#60a5fa;--bad:#fb923c;--ok:#4ade80;--warn:#facc15;--chip:#1e293b;--bar:#1d4ed8;--bar2:#c2410c}}
+:root[data-theme="dark"]{--bg:#121214;--card:#1c1c1f;--fg:#ececec;--mute:#9a9a9a;--line:#333;--acc:#60a5fa;--bad:#fb923c;--ok:#4ade80;--warn:#facc15;--chip:#1e293b;--bar:#1d4ed8;--bar2:#c2410c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px;border-bottom:2px solid var(--line);padding-bottom:6px}h3{font-size:16px;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 20px}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--chip);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:26px}.kpi span{color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.bars{display:grid;grid-template-columns:max-content 1fr max-content;gap:4px 10px;align-items:center;font-size:13px}
+.bars i{display:block;height:14px;background:var(--bar);border-radius:3px}
+.bars i.hot{background:var(--bar2)}
+.bars em{font-style:normal;color:var(--mute);text-align:right}
+.do{border-left:4px solid var(--ok);padding:4px 10px;margin:8px 0;background:var(--chip);border-radius:0 6px 6px 0}
+.do b{color:var(--ok)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);vertical-align:middle}
+.cost{color:var(--bad);font-weight:600}
+ul{margin:6px 0;padding-left:20px}
+svg{max-width:100%;height:auto;display:block;margin:8px 0}
+svg text{fill:var(--fg);font:12px -apple-system,sans-serif}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .badbox{fill:var(--card);stroke:var(--bad);stroke-width:2}
+svg .okbox{fill:var(--card);stroke:var(--ok);stroke-width:2}
+svg .arr{stroke:var(--mute);stroke-width:1.5;fill:none;marker-end:url(#ah)}
+svg .tl{stroke:var(--line);stroke-width:2}
+svg .dot{fill:var(--acc)}svg .dotbad{fill:var(--bad)}svg .dotok{fill:var(--ok)}
+svg .mute{fill:var(--mute)}
+pre.ascii{font:12px/1.3 ui-monospace,Menlo,monospace;background:var(--chip);padding:10px;border-radius:6px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.tw{overflow-x:auto}
+.top3{background:var(--card);border:2px solid var(--acc);border-radius:10px;padding:12px 16px;margin:16px 0}
+.legend{font-size:12px;color:var(--mute)}
+.tz{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#888"/></marker></defs></svg>
+<main>
+<h1>courier weekly review</h1>
+<p class="sub">2031-03-03 &rarr; 2031-03-10 &middot; source <code>reports/weekly_review_2031-03-09.md</code></p>
+
+<div class="top3"><b>Start here:</b> fix Bug 1. A timeout while courier downloads a build log makes it restart a build that has a real failing test, so the failure is never fixed. <code>build_watch.py:412-420</code></div>
+
+<section>
+<h2>Week in numbers</h2>
+<div class="kpis">
+<div class="kpi"><b>318</b><span>tasks</span></div>
+<div class="kpi"><b style="color:var(--ok)">296</b><span>succeeded (93 %)</span></div>
+<div class="kpi"><b>9 / 3 / 4</b><span>needs_fixes / failed / rerun</span></div>
+<div class="kpi"><b style="color:var(--warn)">6</b><span>left blocked</span></div>
+<div class="kpi"><b>187 USD</b><span>spend &middot; <span style="color:var(--ok)">&darr; 22 %</span> vs 240</span></div>
+</div>
+<div class="grid2" style="margin-top:16px">
+<div class="card"><h3>Spend by watcher (USD)</h3>
+<div class="bars">
+<span>tickets</span><i style="width:100%"></i><em>81.20 &middot; 64</em>
+<span>postmortem</span><i class="hot" style="width:41%"></i><em>33.30 &middot; 8</em>
+<span>review_comments</span><i style="width:36%"></i><em>29.15 &middot; 48</em>
+<span>merge_conflicts</span><i style="width:18%"></i><em>14.70 &middot; 21</em>
+<span>build_failures</span><i style="width:12%"></i><em>9.85 &middot; 17</em>
+<span>preview_envs</span><i style="width:4%"></i><em>3.40 &middot; 12</em>
+<span>ready_check</span><i style="width:1.5%"></i><em>1.20 &middot; 3</em>
+</div>
+<p class="legend">cost &middot; number of conversations. Orange: postmortems cost 4.16 USD per conversation, the highest rate (Improvement 1).</p>
+</div>
+<div class="card"><h3>Ticket spend by phase (USD)</h3>
+<div class="bars">
+<span>implement</span><i style="width:100%"></i><em>24.10 &middot; 18</em>
+<span>verify</span><i style="width:86%"></i><em>20.75 &middot; 22</em>
+<span>plan</span><i class="hot" style="width:71%"></i><em>17.05 &middot; 4</em>
+<span>test_spec</span><i style="width:55%"></i><em>13.30 &middot; 6</em>
+<span>open_pr</span><i style="width:10%"></i><em>2.40</em>
+</div>
+<p class="legend">Orange: 4 plan conversations cost 17.05, mostly human chat after hand-off (Prompt issue 1).</p>
+</div>
+</div>
+<div class="card" style="margin-top:16px"><h3>Most expensive conversations (USD)</h3>
+<div class="bars">
+<span><code>plan-TKT-1187</code></span><i class="hot" style="width:100%"></i><em>8.90 (chat)</em>
+<span><code>postmortem-build-5521-...</code></span><i style="width:62%"></i><em>5.55</em>
+<span><code>postmortem-impl-TKT-1142</code></span><i style="width:58%"></i><em>5.20</em>
+<span><code>verify-TKT-1203</code></span><i style="width:47%"></i><em>4.15</em>
+</div>
+</div>
+<p class="tz">Timestamps: <code>courier.log</code> is UTC+1. Database and conversations are UTC.</p>
+<p class="tz">Left out, already fixed by a commit of the week: 5 items (a1b2c3d, 4e5f607, 89abcde, f012345, 6789abc). <span class="tag">recurring</span> = still happening since the 2031-03-02 report.</p>
+</section>
+
+<section>
+<h2>Bugs (5)</h2>
+
+<div class="card" style="margin-bottom:16px">
+<h3>1. Build log timeout &rarr; restart of a build with a real failing test</h3>
+<svg viewBox="0 0 900 90" role="img" aria-label="Bug 1 chain">
+<rect class="box" x="0" y="20" width="150" height="46" rx="6"/><text x="75" y="40" text-anchor="middle">log download</text><text x="75" y="56" text-anchor="middle" class="mute">times out</text>
+<path class="arr" d="M150 43h28"/>
+<rect class="box" x="180" y="20" width="150" height="46" rx="6"/><text x="255" y="40" text-anchor="middle">fetch_build_log</text><text x="255" y="56" text-anchor="middle" class="mute">returns None</text>
+<path class="arr" d="M330 43h28"/>
+<rect class="badbox" x="360" y="20" width="160" height="46" rx="6"/><text x="440" y="40" text-anchor="middle">ran = False</text><text x="440" y="56" text-anchor="middle" class="mute">"no test ran"</text>
+<path class="arr" d="M520 43h28"/>
+<rect class="box" x="550" y="20" width="150" height="46" rx="6"/><text x="625" y="40" text-anchor="middle">"flaky runner"</text><text x="625" y="56" text-anchor="middle" class="mute">restart build</text>
+<path class="arr" d="M700 43h28"/>
+<rect class="badbox" x="730" y="20" width="168" height="46" rx="6"/><text x="814" y="40" text-anchor="middle">real failing test</text><text x="814" y="56" text-anchor="middle" class="mute">never handled</text>
+</svg>
+<ul><li>PR #5521, 2031-03-07 02:14 local. courier had logged the failing test 61 times before.</li><li>Log download timeouts are routine: 14 this week.</li></ul>
+<div class="do"><b>Do:</b> a failed download gets its own value, <code>handle</code> returns <code>wait</code>. <code>build_watch.py:412-420</code>, <code>build_failures.py:58-77</code></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>2. courier died with no log line; the orphan session kept working</h3>
+<svg viewBox="0 0 900 150" role="img" aria-label="Bug 2 timeline TKT-1142">
+<line class="tl" x1="20" y1="60" x2="880" y2="60"/>
+<circle class="dot" cx="40" cy="60" r="7"/><text x="40" y="40" text-anchor="middle">10:05</text><text x="40" y="90" text-anchor="middle">attempt 1</text><text x="40" y="105" text-anchor="middle" class="mute">starts</text>
+<circle class="dotbad" cx="220" cy="60" r="7"/><text x="220" y="40" text-anchor="middle">10:09</text><text x="220" y="90" text-anchor="middle">courier dies</text><text x="220" y="105" text-anchor="middle" class="mute">restart, row reset</text><text x="220" y="120" text-anchor="middle" class="mute">attempt burned</text>
+<circle class="dotok" cx="400" cy="60" r="7"/><text x="400" y="40" text-anchor="middle">10:09</text><text x="400" y="90" text-anchor="middle">orphan commits</text><text x="400" y="105" text-anchor="middle" class="mute">d4e5f6a7b8c</text><text x="400" y="120" text-anchor="middle" class="mute">OUTCOME lost</text>
+<circle class="dotbad" cx="580" cy="60" r="7"/><text x="580" y="40" text-anchor="middle">+25 s</text><text x="580" y="90" text-anchor="middle">attempt 2</text><text x="580" y="105" text-anchor="middle" class="mute">port clash</text>
+<circle class="dotbad" cx="740" cy="60" r="7"/><text x="740" y="40" text-anchor="middle">later</text><text x="740" y="90" text-anchor="middle">postmortem</text><text x="740" y="105" text-anchor="middle" class="cost" style="fill:var(--bad)">5.20 USD</text>
+<circle class="dot" cx="860" cy="60" r="7"/><text x="860" y="40" text-anchor="end">later</text><text x="860" y="90" text-anchor="end">attempt 3</text><text x="860" y="105" text-anchor="end" class="mute">work already done</text>
+</svg>
+<ul><li>Unlogged death: 2031-03-04 10:09 (local).</li><li>3 sessions + 1 postmortem for one implementation.</li></ul>
+<div class="do"><b>Do:</b> at startup, kill or re-attach the process id in the row before <code>db.reset_stale_tasks</code>; log the previous run's last line and uptime. <code>db.py:301-315</code>, <code>runner.py:88-92</code></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>3. <code>preview_env</code> fails on a conflict that <code>merge_conflicts</code> fixes ~60 s later</h3>
+<div class="tw"><table>
+<tr><th>PR</th><th>PR created</th><th>preview_env fails</th><th>conflict pushed</th><th>retry</th></tr>
+<tr><td>#5498 TKT-1142</td><td>11:20:05</td><td class="cost">11:20:48</td><td>11:21:40</td><td>11:22:10</td></tr>
+<tr><td>#5530 TKT-1203</td><td>17:44:12</td><td class="cost">17:44:39</td><td>17:46:02</td><td>17:46:55</td></tr>
+</table></div>
+<p>2 of 2 ticket PRs: a lost attempt and a false "preview failed" notification each.</p>
+<div class="do"><b>Do:</b> rebase in <code>open_pr</code> before the push, or <code>wait</code> on <code>dirty</code> while a <code>conflict-&lt;pr&gt;-*</code> task exists. <code>tickets.py:520-541</code></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+<h3>4. 12 dead <code>blocked</code> rows on the dashboard <span class="tag">recurring</span></h3>
+<pre class="ascii">blocked rows today (12, all stale)
+conflict-5470-main-*      ##########   10   old PR of TKT-1142, superseded sha
+review-5512-0a1b2c3d      #             1   superseded digest
+build-5489-7788990011     #             1   PR merged 03-05</pre>
+<p>Key superseded (new sha, digest or run) or PR merged &rarr; row stays forever. Last week: 8 rows.</p>
+<div class="do"><b>Do:</b> retire the old row when a new key is emitted or the PR is merged or closed; startup sweep for old rows.</div>
+</div>
+
+<div class="card">
+<h3>5. <code>ready_check</code> re-handles one PR every 60 s for a day</h3>
+<div class="bars" style="max-width:520px">
+<span>"ticket left alone" per day, before</span><i style="width:1%"></i><em>1-4</em>
+<span>2031-03-05</span><i class="hot" style="width:58%"></i><em>174</em>
+<span>2031-03-06</span><i class="hot" style="width:100%"></i><em>301</em>
+</div>
+<p>PR #5498. Each pass: 2 direct tracker reads + 1 code host read.</p>
+<div class="do"><b>Do:</b> <code>locked</code> with a cooldown instead of <code>wait</code>; read type and status from the local cache. <code>ready_check.py:40-52</code></div>
+</div>
+</section>
+
+<section>
+<h2>Prompt and subagent issues (3)</h2>
+<div class="tw"><table>
+<tr><th>#</th><th>Problem</th><th>Seen on</th><th>Do</th></tr>
+<tr><td>1</td><td>Plan chat after hand-off reads a parked worktree with old code</td><td>TKT-1187 <span class="cost">8.90</span> USD</td><td>Park the plan branch only after the approval marker exists</td></tr>
+<tr><td>2</td><td>Implement says <code>implemented</code> while admitting 2 planned tests are missing</td><td>TKT-1142 &rarr; 3 fix rounds</td><td>Define <code>implemented</code>; add a <code>partial</code> outcome</td></tr>
+<tr><td>3</td><td>Reviewer does not know the author's style <span class="tag">recurring</span></td><td>PR #5512: flagged a pattern the author always uses</td><td>Author preferences file (Step 6)</td></tr>
+</table></div>
+</section>
+
+<section>
+<h2>Improvements (3)</h2>
+<div class="grid2">
+<div class="card"><h3>1. Postmortems: 18 % of spend</h3>
+<svg viewBox="0 0 300 30" role="img" aria-label="postmortem share"><rect x="0" y="5" width="300" height="20" rx="4" class="box"/><rect x="0" y="5" width="53" height="20" rx="4" style="fill:var(--bad)"/><text x="60" y="20">33.30 of 187 USD</text></svg>
+<p>4 of 8 found what the session or the error already said.</p>
+<div class="do"><b>Do:</b> first read the final <code>OUTCOME</code>, decide from a fixed list.</div></div>
+<div class="card"><h3>2. INFO noise (7,820 lines)</h3>
+<div class="bars">
+<span>worktree busy</span><i style="width:100%"></i><em>640</em>
+<span>merge conflicts, waiting</span><i style="width:70%"></i><em>448</em>
+<span>deferred</span><i style="width:52%"></i><em>333</em>
+</div>
+<div class="do"><b>Do:</b> stop per-poll INFO lines.</div></div>
+<div class="card"><h3>3. <code>preview_envs</code>: no backoff on <code>wait</code></h3>
+<p>16 handles in 9 minutes, each hitting git and the code host.</p>
+<div class="do"><b>Do:</b> per-key backoff in <code>runner.poll_watcher</code>.</div></div>
+</div>
+</section>
+
+<section>
+<h2>New automations and small steps (6)</h2>
+<div class="tw"><table>
+<tr><th>#</th><th>Do</th><th>Closes</th></tr>
+<tr><td>1</td><td>Log download failure = "unknown" &rarr; <code>wait</code>; test with <code>None</code> log and <code>run_complete=True</code></td><td>Bug 1</td></tr>
+<tr><td>2</td><td>Kill or adopt orphan sessions at startup; write <code>courier.last_exit</code></td><td>Bug 2</td></tr>
+<tr><td>3</td><td>Rebase in <code>open_pr</code>, or <code>wait</code> on a fresh PR's conflict</td><td>Bug 3</td></tr>
+<tr><td>4</td><td>Retire superseded <code>blocked</code> rows; startup sweep</td><td>Bug 4</td></tr>
+<tr><td>5</td><td><code>ready_check</code>: <code>locked</code> + cooldown, tracker data from cache</td><td>Bug 5</td></tr>
+<tr><td>6</td><td><code>notes/author_preferences.md</code> read by reviewer and handler</td><td>Prompt 3</td></tr>
+</table></div>
+<div class="top3"><b>First three:</b> Step 1 (lost test failures), Step 2 (wasted attempts and postmortems), Step 4 (dashboard shows real work only).</div>
+</section>
+</main>
+</body>
+</html>
