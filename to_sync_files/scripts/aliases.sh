@@ -1,3 +1,9 @@
+# Clipboard: pbcopy and pbpaste exist on Mac, on Linux define them with xclip
+# so the rest of this file can use the same names on both.
+if [[ "$OSTYPE" != darwin* ]]; then
+    function pbcopy() { xclip -selection clipboard "$@"; }
+    function pbpaste() { xclip -selection clipboard -o "$@"; }
+fi
 COPYFN=pbcopy
 PASTEFN=pbpaste
 # MAVEN
@@ -410,7 +416,7 @@ bbs3() {
 alias lzg="lazygit"
 alias lzd="lazydocker"
 function epub2mobi() { ebook-convert $1 $(basename $1 ".epub")".mobi"; }
-alias xc="xclip -selection clipboard"
+alias xc="pbcopy"
 alias restartNetwork="sudo service network-manager restart"
 function ftext() { grep -RnIH '.' -e $2 --include=\*${1} --exclude-dir=$3; }
 function ftexti() { grep -RnIHi '.' -e $2 --include=$1 --exclude-dir=$3; }
@@ -459,15 +465,20 @@ function load_rbenv() {
     export PKG_CONFIG_PATH="${HOMEBREW_PREFIX}/opt/libffi/lib/pkgconfig"
 }
 alias lines_to_list="sed -e 's/\\n/ /g'"
-alias fix_external_kb="setxkbmap -layout us,es,ru -variant ,ast,phonetic_YAZHERTY -option 'grp:alt_shift_toggle'"
-alias sleft="xrandr --output VGA-1 --auto --left-of eDP-1"
-alias sright="xrandr --output VGA-1 --auto --right-of eDP-1"
-alias ssame="xrandr --output VGA-1 --auto --same-as eDP-1"
-alias audio="pavucontrol"
-alias pg_start="launchctl load ~/Library/LaunchAgents"
-alias pg_stop="launchctl unload ~/Library/LaunchAgents"
-alias ulkc="security unlock-keychain ~/Library/Keychains/login.keychain-db"
-alias mysql84='${HOMEBREW_PREFIX}/opt/mysql-client@8.4/bin/mysql'
+if [[ "$OSTYPE" == darwin* ]]; then
+    # MAC only
+    alias pg_start="launchctl load ~/Library/LaunchAgents"
+    alias pg_stop="launchctl unload ~/Library/LaunchAgents"
+    alias ulkc="security unlock-keychain ~/Library/Keychains/login.keychain-db"
+    alias mysql84='${HOMEBREW_PREFIX}/opt/mysql-client@8.4/bin/mysql'
+else
+    # LINUX only
+    alias fix_external_kb="setxkbmap -layout us,es,ru -variant ,ast,phonetic_YAZHERTY -option 'grp:alt_shift_toggle'"
+    alias sleft="xrandr --output VGA-1 --auto --left-of eDP-1"
+    alias sright="xrandr --output VGA-1 --auto --right-of eDP-1"
+    alias ssame="xrandr --output VGA-1 --auto --same-as eDP-1"
+    alias audio="pavucontrol"
+fi
 alias cld="claude --dangerously-skip-permissions"
 alias cdx="codex --yolo"
 # scld execs into claude/codex from a subprocess, so its os.chdir() never reaches
