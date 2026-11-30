@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Search Claude Code and Codex conversation history and resume sessions.
 
-Scans actual session JSONL files so only resumable sessions are shown.
+Searches a private local index and reads new or changed session files directly.
+The index refreshes in the background on the first search after one hour.
 
 Usage:
     scld <phrase> [phrase...]  Search + pick session to resume (default)
     scld --no-resume <phrase>  Just list results, don't resume
-    scld -a <phrase>           Search assistant responses too
+    scld --no-assistant <phrase> Skip assistant responses
     scld -p <project> <phrase> Filter by project path substring
     scld -n 20 <phrase>        Show more results (default: 10)
     scld --claude-only <phrase> Only search Claude Code sessions
     scld --codex-only <phrase>  Only search Codex sessions
+    scld --reindex             Refresh the local index now
 
 Each argument is a separate phrase. A session is shown only if every phrase
 appears somewhere in it (anywhere in the conversation, in any order).
@@ -24,10 +26,16 @@ Examples:
 """
 
 import argparse
+import fcntl
 import json
 import os
 import re
+import sqlite3
+import subprocess
 import sys
+import time
+import zlib
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
@@ -50,11 +58,14 @@ BLUE = "\033[34m"
 # Source labels
 SRC_CLAUDE = "claude"
 SRC_CODEX = "codex"
+REFRESH_INTERVAL = 3600
+# Python's case-insensitive matching treats these as ASCII letters too.
+INDEX_TRANSLATION = str.maketrans("\u0130\u0131\u017f\u212a\0", "iisk\n")
 
 
 def parse_args():
     p = argparse.ArgumentParser(description="Search Claude Code and Codex conversations")
-    p.add_argument("query", nargs="+",
+    p.add_argument("query", nargs="*",
                    help="Search phrases; every phrase must appear in the session")
     p.add_argument("-a", "--assistant", dest="assistant", action="store_true", default=True,
                    help="Search assistant responses (default: on)")
@@ -72,7 +83,16 @@ def parse_args():
                    help="Only search Claude Code sessions")
     p.add_argument("--codex-only", action="store_true",
                    help="Only search Codex sessions")
-    return p.parse_args()
+    p.add_argument("--reindex", dest="refresh", action="store_const", const="now",
+                   help="Refresh the local search index and exit")
+    p.add_argument("--refresh-if-due", dest="refresh", action="store_const", const="due",
+                   help=argparse.SUPPRESS)
+    args = p.parse_args()
+    if args.refresh and args.query:
+        p.error("--reindex takes no search phrases")
+    if not args.refresh and not args.query:
+        p.error("at least one search phrase is required")
+    return args
 
 
 # --- Matching helpers ---
@@ -161,24 +181,20 @@ def resolve_resume_cwd(session_file, candidates):
     return None
 
 
-def scan_claude_session(session_file, patterns, search_assistant=False):
-    """Scan a Claude Code session file for matches against every phrase."""
-    user_hits = []
-    assistant_hits = []
-    matched_user = set()
-    matched_assistant = set()
-    first_user_msg = None
-    branch = "?"
+def read_claude_session(session_file):
+    """Read the metadata and searchable text in a Claude Code session."""
+    user_messages = []
+    assistant_messages = []
+    titles = []
+    branch = None
     timestamp = None
     cwd = None
     cwd_last = None
     relocated_cwd = None
     custom_title = None
     ai_title = None
-    title_match = set()
-    branch_match = set()
 
-    with open(session_file, "r") as f:
+    with session_file.open("rb") as f:
         for line in f:
             try:
                 rec = json.loads(line)
@@ -187,9 +203,8 @@ def scan_claude_session(session_file, patterns, search_assistant=False):
 
             if timestamp is None and rec.get("timestamp"):
                 timestamp = rec.get("timestamp")
-            if branch == "?" and rec.get("gitBranch"):
+            if branch in (None, "?") and rec.get("gitBranch"):
                 branch = rec.get("gitBranch")
-                branch_match = match_indices(patterns, branch)
             if rec.get("cwd"):
                 if cwd is None:
                     cwd = rec.get("cwd")
@@ -202,13 +217,15 @@ def scan_claude_session(session_file, patterns, search_assistant=False):
                 ct = rec.get("customTitle") or ""
                 if ct:
                     custom_title = ct
-                    title_match |= match_indices(patterns, ct)
+                    titles.append(ct)
             elif rtype == "ai-title":
                 at = rec.get("aiTitle") or ""
                 if at:
                     ai_title = at
-                    title_match |= match_indices(patterns, at)
+                    titles.append(at)
 
+            if rtype not in ("user", "assistant"):
+                continue
             msg = rec.get("message", {})
             content = msg.get("content", "")
             if isinstance(content, list):
@@ -223,37 +240,26 @@ def scan_claude_session(session_file, patterns, search_assistant=False):
             if not isinstance(content, str):
                 continue
 
-            is_user = rec.get("type") == "user" and not rec.get("isMeta")
-            is_assistant = rec.get("type") == "assistant"
-
-            if is_user and first_user_msg is None and len(content.strip()) > 5:
-                first_user_msg = content.strip()
-
-            if is_user:
-                add_hits(patterns, content, user_hits, matched_user)
-
-            if search_assistant and is_assistant:
-                add_hits(patterns, content, assistant_hits, matched_assistant)
+            if rtype == "user" and not rec.get("isMeta"):
+                user_messages.append(content)
+            elif rtype == "assistant":
+                assistant_messages.append(content)
 
     return {
         "branch": branch,
         "timestamp": timestamp,
         "cwd": resolve_resume_cwd(session_file, [relocated_cwd, cwd_last, cwd]),
         "start_cwd": cwd,
-        "first_user_msg": first_user_msg,
-        "user_hits": user_hits,
-        "assistant_hits": assistant_hits,
-        "matched_user": matched_user,
-        "matched_assistant": matched_assistant,
+        "user": user_messages,
+        "assistant": assistant_messages,
         "title": custom_title or ai_title,
-        "title_match": title_match,
-        "branch_match": branch_match,
+        "titles": titles,
     }
 
 
 # --- Codex session scanning ---
 
-def find_codex_session_files(project_filter=None):
+def find_codex_session_files():
     """Find Codex session JSONL files."""
     if not CODEX_SESSIONS_DIR.exists():
         return []
@@ -263,19 +269,15 @@ def find_codex_session_files(project_filter=None):
     return results
 
 
-def scan_codex_session(session_file, patterns, search_assistant=False, project_filter=None):
-    """Scan a Codex session file for matches against every phrase."""
-    user_hits = []
-    assistant_hits = []
-    matched_user = set()
-    matched_assistant = set()
-    first_user_msg = None
+def read_codex_session(session_file):
+    """Read the metadata and searchable text in a Codex session."""
+    user_messages = []
+    assistant_messages = []
     timestamp = None
     cwd = None
-    branch = "?"
-    branch_match = set()
+    branch = None
 
-    with open(session_file, "r") as f:
+    with session_file.open("rb") as f:
         for line in f:
             try:
                 rec = json.loads(line)
@@ -290,9 +292,8 @@ def scan_codex_session(session_file, patterns, search_assistant=False, project_f
                 if timestamp is None:
                     timestamp = payload.get("timestamp") or rec.get("timestamp")
                 for key in ("git_branch", "gitBranch", "branch"):
-                    if branch == "?" and payload.get(key):
+                    if branch in (None, "?") and payload.get(key):
                         branch = payload.get(key)
-                        branch_match = match_indices(patterns, branch)
 
             if timestamp is None and rec.get("timestamp"):
                 timestamp = rec.get("timestamp")
@@ -302,47 +303,29 @@ def scan_codex_session(session_file, patterns, search_assistant=False, project_f
                 payload = rec.get("payload", {})
 
                 if payload.get("type") == "user_message":
-                    text = payload.get("message", "")
-                    if first_user_msg is None and len(text.strip()) > 5:
-                        first_user_msg = text.strip()
-                    add_hits(patterns, text, user_hits, matched_user)
+                    user_messages.append(payload.get("message", ""))
 
-                if search_assistant and payload.get("type") == "agent_message":
-                    text = payload.get("message", "")
-                    add_hits(patterns, text, assistant_hits, matched_assistant)
+                if payload.get("type") == "agent_message":
+                    assistant_messages.append(payload.get("message", ""))
 
                 item = payload.get("item", {})
                 if item.get("type") == "UserMessage":
-                    text = content_to_text(item.get("content", []))
-                    if first_user_msg is None and len(text.strip()) > 5:
-                        first_user_msg = text.strip()
-                    add_hits(patterns, text, user_hits, matched_user)
+                    user_messages.append(content_to_text(item.get("content", [])))
 
             if rec.get("type") == "response_item":
                 payload = rec.get("payload", {})
                 role = payload.get("role")
-                text = content_to_text(payload.get("content", []))
                 if role == "user":
-                    if first_user_msg is None and len(text.strip()) > 5:
-                        first_user_msg = text.strip()
-                    add_hits(patterns, text, user_hits, matched_user)
-                elif search_assistant and role == "assistant":
-                    add_hits(patterns, text, assistant_hits, matched_assistant)
-
-    # Apply project filter based on cwd
-    if project_filter and cwd and project_filter.lower() not in cwd.lower():
-        return None
+                    user_messages.append(content_to_text(payload.get("content", [])))
+                elif role == "assistant":
+                    assistant_messages.append(content_to_text(payload.get("content", [])))
 
     return {
         "branch": branch,
         "timestamp": timestamp,
         "cwd": cwd,
-        "first_user_msg": first_user_msg,
-        "user_hits": user_hits,
-        "assistant_hits": assistant_hits,
-        "matched_user": matched_user,
-        "matched_assistant": matched_assistant,
-        "branch_match": branch_match,
+        "user": user_messages,
+        "assistant": assistant_messages,
     }
 
 
@@ -431,86 +414,265 @@ def extract_codex_session_id(filepath):
     return name
 
 
+def get_session_id(path, source):
+    return path.stem if source == SRC_CLAUDE else extract_codex_session_id(path)
+
+
+def read_session_file(path, source):
+    if source == SRC_CLAUDE:
+        return read_claude_session(path)
+    return read_codex_session(path)
+
+
+def get_file_stamp(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return "{}:{}:{}:{}:{}".format(
+        stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    )
+
+
+def list_session_files(project=None, claude_only=False, codex_only=False):
+    sources = []
+    if not codex_only:
+        sources.append((SRC_CLAUDE, find_claude_session_files(project)))
+    if not claude_only:
+        sources.append((SRC_CODEX, find_codex_session_files()))
+    files = {}
+    for source, paths in sources:
+        for path in paths:
+            stamp = get_file_stamp(path)
+            if stamp is not None:
+                files[path] = (source, stamp)
+    return files
+
+
+def get_index_path():
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return cache_home / "scld" / "index-v1.sqlite3"
+
+
+def prepare_index(db):
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS files (
+            id INTEGER PRIMARY KEY,
+            path TEXT UNIQUE NOT NULL,
+            stamp TEXT NOT NULL,
+            session BLOB NOT NULL
+        );
+        CREATE VIRTUAL TABLE IF NOT EXISTS terms USING fts5(
+            text, tokenize='trigram case_sensitive 1', content='', contentless_delete=1
+        );
+        CREATE TABLE IF NOT EXISTS refresh (finished_at INTEGER NOT NULL);
+    """)
+
+
+def is_refresh_due(db):
+    row = db.execute("SELECT finished_at FROM refresh").fetchone()
+    return row is None or time.time() - row[0] >= REFRESH_INTERVAL
+
+
+def load_index_files(db):
+    return {
+        Path(path): (rowid, stamp)
+        for path, rowid, stamp in db.execute("SELECT path, id, stamp FROM files")
+    }
+
+
+def build_index_text(info, session_id):
+    text = "\n".join([
+        session_id, info["branch"] or "", *info.get("titles", []),
+        *info["user"], *info["assistant"],
+    ])
+    return text.translate(INDEX_TRANSLATION).lower().encode("utf-8", "replace").decode("utf-8")
+
+
+def update_index_files(db):
+    files = list_session_files()
+    indexed = load_index_files(db)
+    updated = 0
+    with db:
+        for path, (source, stamp) in files.items():
+            rowid, old_stamp = indexed.get(path, (None, None))
+            if stamp == old_stamp:
+                continue
+            try:
+                info = read_session_file(path, source)
+            except FileNotFoundError:
+                continue
+            if get_file_stamp(path) != stamp:
+                continue
+            session = zlib.compress(json.dumps(info).encode("utf-8"), level=1)
+            if rowid is None:
+                rowid = db.execute(
+                    "INSERT INTO files (path, stamp, session) VALUES (?, ?, ?)",
+                    (str(path), stamp, session),
+                ).lastrowid
+            else:
+                db.execute("UPDATE files SET stamp = ?, session = ? WHERE id = ?",
+                           (stamp, session, rowid))
+                db.execute("DELETE FROM terms WHERE rowid = ?", (rowid,))
+            db.execute("INSERT INTO terms (rowid, text) VALUES (?, ?)",
+                       (rowid, build_index_text(info, get_session_id(path, source))))
+            updated += 1
+        for path in indexed.keys() - files.keys():
+            rowid, _ = indexed[path]
+            db.execute("DELETE FROM terms WHERE rowid = ?", (rowid,))
+            db.execute("DELETE FROM files WHERE id = ?", (rowid,))
+        db.execute("DELETE FROM refresh")
+        db.execute("INSERT INTO refresh VALUES (?)", (int(time.time()),))
+    return updated
+
+
+def refresh_index(index_path, only_if_due=False):
+    index_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with (index_path.parent / "refresh.lock").open("a") as lock:
+        flags = fcntl.LOCK_EX | (fcntl.LOCK_NB if only_if_due else 0)
+        try:
+            fcntl.flock(lock, flags)
+        except BlockingIOError:
+            return None
+        if not index_path.exists():
+            index_path.touch(mode=0o600)
+        with closing(sqlite3.connect(index_path)) as db:
+            prepare_index(db)
+            if only_if_due and not is_refresh_due(db):
+                return None
+            return update_index_files(db)
+
+
+def start_index_refresh():
+    try:
+        subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--refresh-if-due"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True,
+        )
+    except OSError as error:
+        print("Could not start index refresh: {}".format(error), file=sys.stderr)
+
+
+def find_index_candidates(db, queries):
+    # The index only rules out impossible matches. Python still verifies every
+    # phrase against its original field, including short and non-ASCII phrases.
+    phrases = [
+        '"' + query.lower().replace('"', '""') + '"'
+        for query in queries
+        if len(query) >= 3 and query.isascii() and "\0" not in query
+    ]
+    if not phrases:
+        return None
+    return {
+        rowid for (rowid,) in db.execute(
+            "SELECT rowid FROM terms WHERE terms MATCH ?", (" AND ".join(phrases),)
+        )
+    }
+
+
+def build_session_result(path, source, info, args, patterns):
+    cwd = info["cwd"] or ""
+    if source == SRC_CODEX and args.project and cwd and args.project.lower() not in cwd.lower():
+        return None
+    sid = get_session_id(path, source)
+    matched = match_indices(patterns, sid)
+    if args.branch:
+        matched |= match_indices(patterns, info["branch"])
+    for title in info.get("titles", []):
+        matched |= match_indices(patterns, title)
+    user_hits = []
+    assistant_hits = []
+    for message in info["user"]:
+        add_hits(patterns, message, user_hits, matched)
+    if args.assistant:
+        for message in info["assistant"]:
+            add_hits(patterns, message, assistant_hits, matched)
+    if len(matched) != len(patterns):
+        return None
+
+    project = cwd.replace(str(Path.home()), "~") if cwd else "?"
+    start_cwd = info.get("start_cwd")
+    if start_cwd and start_cwd != cwd:
+        project += " (started in {})".format(start_cwd.replace(str(Path.home()), "~"))
+    first_user_msg = next((msg.strip() for msg in info["user"] if len(msg.strip()) > 5), None)
+    return {
+        "sid": sid,
+        "source": source,
+        "project": project,
+        "branch": info["branch"] or "?",
+        "timestamp": format_timestamp(info["timestamp"]),
+        "timestamp_sort": sortable_timestamp(info["timestamp"]),
+        "user_hits": select_hits(user_hits, max(3, len(patterns))),
+        "assistant_hits": select_hits(assistant_hits, max(2, len(patterns))),
+        "first_user_msg": first_user_msg,
+        "cwd": cwd,
+        "title": info.get("title"),
+    }
+
+
+def search_session_files(args, patterns, db=None):
+    files = list_session_files(args.project, args.claude_only, args.codex_only)
+    indexed = load_index_files(db) if db is not None else {}
+    candidates = find_index_candidates(db, args.query) if db is not None else None
+    results = []
+    for path, (source, stamp) in files.items():
+        rowid, old_stamp = indexed.get(path, (None, None))
+        if stamp == old_stamp:
+            if candidates is not None and rowid not in candidates:
+                continue
+            session, = db.execute("SELECT session FROM files WHERE id = ?", (rowid,)).fetchone()
+            info = json.loads(zlib.decompress(session))
+        else:
+            try:
+                info = read_session_file(path, source)
+            except FileNotFoundError:
+                continue
+        result = build_session_result(path, source, info, args, patterns)
+        if result is not None:
+            results.append(result)
+    return results
+
+
+def search_sessions(args, patterns):
+    index_path = get_index_path()
+    try:
+        if not index_path.exists():
+            refresh_index(index_path)
+        with closing(sqlite3.connect(index_path)) as db:
+            # Read file stamps, index candidates and cached sessions from one snapshot.
+            db.execute("BEGIN")
+            refresh_due = is_refresh_due(db)
+            results = search_session_files(args, patterns, db)
+    except (OSError, sqlite3.Error, json.JSONDecodeError, zlib.error) as error:
+        print("Search index unavailable, reading session files: {}".format(error), file=sys.stderr)
+        return search_session_files(args, patterns)
+    if refresh_due:
+        start_index_refresh()
+    return results
+
+
 def main():
     args = parse_args()
+    if args.refresh:
+        try:
+            updated = refresh_index(get_index_path(), only_if_due=args.refresh == "due")
+        except (OSError, sqlite3.Error) as error:
+            sys.exit("Could not refresh search index: {}".format(error))
+        if args.refresh == "now":
+            print("Indexed {} new or changed session file(s).".format(updated))
+        return
+
     queries = args.query
     patterns = [re.compile(re.escape(q), re.IGNORECASE) for q in queries]
-    all_terms = set(range(len(patterns)))
     # One pattern used only to colorize any phrase inside a printed snippet.
     hl_pattern = re.compile("|".join(re.escape(q) for q in queries), re.IGNORECASE)
     query_disp = " + ".join('"{}"'.format(q) for q in queries)
     user_hit_limit = max(3, len(patterns))
     asst_hit_limit = max(2, len(patterns))
 
-    results = []
-
-    # Scan Claude Code sessions
-    if not args.codex_only:
-        claude_files = find_claude_session_files(args.project)
-        for sf in claude_files:
-            sid = sf.stem
-            info = scan_claude_session(sf, patterns, search_assistant=args.assistant)
-            matched = set(info["matched_user"]) | set(info["matched_assistant"])
-            matched |= set(info["title_match"])
-            matched |= match_indices(patterns, sid)
-            if args.branch:
-                matched |= set(info["branch_match"])
-            if matched != all_terms:
-                continue
-            cwd = info.get("cwd") or ""
-            proj_short = cwd.replace(str(Path.home()), "~") if cwd else "?"
-            start_cwd = info.get("start_cwd") or ""
-            if start_cwd and start_cwd != cwd:
-                proj_short += " (started in {})".format(
-                    start_cwd.replace(str(Path.home()), "~"))
-            results.append({
-                "sid": sid,
-                "source": SRC_CLAUDE,
-                "project": proj_short,
-                "branch": info["branch"],
-                "timestamp": format_timestamp(info["timestamp"]),
-                "timestamp_sort": sortable_timestamp(info["timestamp"]),
-                "user_hits": select_hits(info["user_hits"], user_hit_limit),
-                "assistant_hits": select_hits(info["assistant_hits"], asst_hit_limit),
-                "first_user_msg": info["first_user_msg"],
-                "cwd": cwd,
-                "session_file": sf,
-                "title": info.get("title"),
-                "title_match": bool(info.get("title_match")),
-            })
-
-    # Scan Codex sessions
-    if not args.claude_only:
-        codex_files = find_codex_session_files(args.project)
-        for sf in codex_files:
-            info = scan_codex_session(sf, patterns, search_assistant=args.assistant,
-                                      project_filter=args.project)
-            if info is None:
-                continue
-            sid = extract_codex_session_id(sf)
-            matched = set(info["matched_user"]) | set(info["matched_assistant"])
-            matched |= match_indices(patterns, sid)
-            if args.branch:
-                matched |= set(info["branch_match"])
-            if matched != all_terms:
-                continue
-            cwd = info.get("cwd") or ""
-            proj_short = cwd.replace(str(Path.home()), "~") if cwd else "?"
-            results.append({
-                "sid": sid,
-                "source": SRC_CODEX,
-                "project": proj_short,
-                "branch": info["branch"],
-                "timestamp": format_timestamp(info["timestamp"]),
-                "timestamp_sort": sortable_timestamp(info["timestamp"]),
-                "user_hits": select_hits(info["user_hits"], user_hit_limit),
-                "assistant_hits": select_hits(info["assistant_hits"], asst_hit_limit),
-                "first_user_msg": info["first_user_msg"],
-                "cwd": cwd,
-                "session_file": sf,
-                "title": None,
-                "title_match": False,
-            })
+    results = search_sessions(args, patterns)
 
     # Sort by timestamp descending (newest first)
     results.sort(key=lambda r: r["timestamp_sort"], reverse=True)
