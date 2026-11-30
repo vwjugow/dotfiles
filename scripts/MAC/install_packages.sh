@@ -113,6 +113,26 @@ function install_aws_cli {
   rm -rf "$tmp_dir"
 }
 
+# Third-party agent skills, installed with the `skills` command line tool.
+# Each skill is copied straight into ~/.claude/skills. One git URL per entry.
+# SSH URLs, because git over HTTPS (git-remote-https) gets killed on this machine.
+AGENT_SKILLS=(
+  git@github.com:Dodaios/ste80-humanizer.git
+)
+
+function install_agent_skills {
+  local log_file=$1
+  if ! command -v npx &> /dev/null; then
+    echo -e ">>> Skipping agent skills: npx not found" | tee -a "$log_file"
+    return 0
+  fi
+  local repo
+  for repo in "${AGENT_SKILLS[@]}"; do
+    echo -e ">>> Installing agent skill: ${repo}" | tee -a "$log_file"
+    npx --yes skills add "$repo" --global --agent claude-code --yes 2>&1 | tee -a "$log_file"
+  done
+}
+
 # Some ports install a command under a different name than the Homebrew
 # formula does. Expose the Homebrew name through a directory that zshrc puts
 # first in PATH. One "port_binary command_name" pair per entry.
@@ -208,6 +228,8 @@ else
   install_aws_cli "$LOG_FILE"
   link_port_commands
 fi
+
+install_agent_skills "$LOG_FILE"
 
 # rm -r ~/.oh-my-zsh
 # sh -c "$(wget -O- https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
